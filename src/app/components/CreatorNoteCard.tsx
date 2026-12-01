@@ -8,8 +8,9 @@ import { Instagram } from "~/app/components/icons";
 import { instrumentSerif } from "~/lib/fonts";
 
 // "A note from Matt" feedback ask, shown on the daily results screen.
-// Rules: only from a player's 3rd distinct finished day, never again once sent,
-// and "Maybe later" hides it for 30 days. All tracked in localStorage.
+// Rules: only once a player has finished 3+ daily games (counted from their saved
+// scores, with a localStorage day count as a fallback), never again once sent,
+// and "Maybe later" hides it for 30 days.
 const FINISHED_DAYS_KEY = "barkle_finished_days";
 const SENT_KEY = "barkle_creator_note_sent_2026";
 const SNOOZE_KEY = "barkle_creator_note_snooze_until";
@@ -26,18 +27,20 @@ function readFinishedDays(): string[] {
   }
 }
 
-/** Records today as a finished day and says whether the note should show. */
-function recordFinishAndCheckEligible(): boolean {
+/** Records today as a finished day and returns how many distinct days are stored. */
+function recordFinishedDay(): number {
   const today = new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
   const days = readFinishedDays();
   if (!days.includes(today)) {
     days.push(today);
     localStorage.setItem(FINISHED_DAYS_KEY, JSON.stringify(days.slice(-30)));
   }
-  if (localStorage.getItem(SENT_KEY) === "true") return false;
-  const snoozeUntil = Number(localStorage.getItem(SNOOZE_KEY) ?? 0);
-  if (snoozeUntil > Date.now()) return false;
-  return days.length >= MIN_FINISHED_DAYS;
+  return days.length;
+}
+
+function isSentOrSnoozed(): boolean {
+  if (localStorage.getItem(SENT_KEY) === "true") return true;
+  return Number(localStorage.getItem(SNOOZE_KEY) ?? 0) > Date.now();
 }
 
 type Step = "collapsed" | "writing" | "sent";
@@ -45,7 +48,8 @@ type Step = "collapsed" | "writing" | "sent";
 export function CreatorNoteCard() {
   const { data: session } = useSession();
   const { tempId } = useProfileContext();
-  const [visible, setVisible] = useState(false);
+  const [localDays, setLocalDays] = useState(0);
+  const [dismissed, setDismissed] = useState(true);
   const [step, setStep] = useState<Step>("collapsed");
   const [message, setMessage] = useState("");
 
@@ -56,15 +60,25 @@ export function CreatorNoteCard() {
     },
   });
 
+  const finishedGames = api.score.getFinishedGamesCount.useQuery(
+    { tempId },
+    { enabled: !!tempId || !!session?.user },
+  );
+
   useEffect(() => {
-    setVisible(recordFinishAndCheckEligible());
+    setLocalDays(recordFinishedDay());
+    setDismissed(isSentOrSnoozed());
   }, []);
 
-  if (!visible) return null;
+  const playedEnough =
+    Math.max(finishedGames.data ?? 0, localDays) >= MIN_FINISHED_DAYS;
+
+  // Keep showing the thank-you after sending, even though "sent" is now stored.
+  if (step !== "sent" && (dismissed || !playedEnough)) return null;
 
   const snooze = () => {
     localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS));
-    setVisible(false);
+    setDismissed(true);
   };
 
   const send = () => {

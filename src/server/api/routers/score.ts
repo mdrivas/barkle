@@ -526,6 +526,38 @@ export const scoreRouter = createTRPCRouter({
     };
   }),
   // Need temp id optional if user is temp id , check first session, if doesnt exist user
+  // Total daily games this player has finished (used for the "note from Matt" card).
+  getFinishedGamesCount: publicProcedure
+    .input(
+      z.object({
+        tempId: z.string().uuid().nullable(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const profile = await ctx.db.query.profiles.findFirst({
+        where: or(
+          ctx.session?.user?.id
+            ? eq(profiles.userId, ctx.session.user.id)
+            : undefined,
+          input.tempId ? eq(profiles.tempId, input.tempId) : undefined,
+        ),
+      });
+
+      if (!profile) return 0;
+
+      const [row] = await ctx.db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(scores)
+        .where(
+          or(
+            profile.userId ? eq(scores.userId, profile.userId) : undefined,
+            profile.tempId ? eq(scores.tempId, profile.tempId) : undefined,
+          ),
+        );
+
+      return row?.count ?? 0;
+    }),
+
   getCurrentStreak: publicProcedure
     .input(
       z.object({
