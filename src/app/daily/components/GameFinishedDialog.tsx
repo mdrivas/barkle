@@ -20,6 +20,7 @@ import { useSignIn } from "~/hooks/useSignIn";
 import { useProfileContext } from "~/app/components/ProfileProvider";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { LeaderboardModal } from "~/app/components/LeaderboardModal";
+import { CreatorNoteCard } from "~/app/components/CreatorNoteCard";
 
 // Props interface for GameFinishedDialog component
 interface GameFinishedDialogProps {
@@ -266,7 +267,7 @@ export function GameFinishedDialog({
         open={isOpen && shouldShowResults}
         onOpenChange={(open) => !open && onClose?.()}
       >
-        <DialogContent className="fixed left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-zinc-800 bg-zinc-950/95 text-zinc-50 sm:w-full sm:max-w-[400px] [&>button]:hidden">
+        <DialogContent className="fixed left-1/2 top-1/2 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-zinc-800 bg-zinc-950/95 text-zinc-50 max-h-[90vh] overflow-y-auto sm:w-full sm:max-w-[400px] [&>button]:hidden">
           <DialogHeader>
             <VisuallyHidden asChild>
               <DialogTitle>Game Results</DialogTitle>
@@ -285,6 +286,7 @@ export function GameFinishedDialog({
               </p>
             </div>
             {session ? authenticatedContent : unauthenticatedContent}
+            <CreatorNoteCard />
           </div>
         </DialogContent>
       </Dialog>
